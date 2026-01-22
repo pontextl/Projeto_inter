@@ -2,16 +2,12 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 
-const authRoutes = require('./routes/auth');
-
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-mongoose.connect('mongodb://127.0.0.1:27017/civita');
+mongoose.connect('mongodb+srv://admin:Goncalo2006@cluster0.0cindyf.mongodb.net/?appName=Cluster0');
 
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', require('./routes/auth'));
 
-app.listen(3000, () => {
-  console.log('Servidor a correr na porta 3000');
-});
+app.listen(3000, () => console.log('Servidor ligado 🚀'));

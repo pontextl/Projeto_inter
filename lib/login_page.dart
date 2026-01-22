@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'register_page.dart';
 import 'services/auth_service.dart';
+import 'home_page.dart';
+import 'register_page.dart';
 import 'theme.dart';
 
 class LoginPage extends StatefulWidget {
@@ -11,8 +12,10 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final emailCtrl = TextEditingController();
-  final passCtrl = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final email = TextEditingController();
+  final pass = TextEditingController();
+  bool loading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -21,100 +24,114 @@ class _LoginPageState extends State<LoginPage> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              const SizedBox(height: 60),
-              /// LOGO
-             Column(
+          child: Form(
+            key: _formKey,
+            child: Column(
               children: [
-    Image.asset(
-      'assets/logo.png',
-      height: 90,
-      fit: BoxFit.contain,
-    ),
-    const SizedBox(height: 8),
-                  ],
-              ),
+                const SizedBox(height: 60),
 
-              const SizedBox(height: 50),
+                Image.asset('assets/logo.png', height: 80),
+                const SizedBox(height: 50),
 
-              _input('E-mail', emailCtrl),
-              const SizedBox(height: 20),
-              _input('Palavra-passe', passCtrl, obscure: true),
-
-              const SizedBox(height: 12),
-
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Esqueceu a senha?',
-                  style: TextStyle(color: pink, fontSize: 13),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: pink,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius),
-                    ),
-                  ),
-                  onPressed: () async {
-                    final ok = await AuthService.login(
-                      emailCtrl.text,
-                      passCtrl.text,
-                    );
-                    if (!ok) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Login inválido')),
-                      );
+                _input(
+                  'E-mail',
+                  email,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) {
+                      return 'Preencha o e-mail';
                     }
+                    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) {
+                      return 'E-mail inválido';
+                    }
+                    return null;
                   },
-                  child: const Text(
-                    'LOGIN',
-                    style: TextStyle(
-                      color: Colors.white,
-                      letterSpacing: 1,
+                ),
+
+                const SizedBox(height: 20),
+
+                _input(
+                  'Palavra-passe',
+                  pass,
+                  obscure: true,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Preencha a palavra-passe' : null,
+                ),
+
+                const SizedBox(height: 30),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: pink,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(radius),
+                      ),
                     ),
+                    onPressed: loading ? null : _doLogin,
+                    child: loading
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : const Text(
+                            'LOGIN',
+                            style: TextStyle(color: Colors.white),
+                          ),
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 20),
+                const SizedBox(height: 20),
 
-              GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    PageRouteBuilder(
-                      transitionDuration: const Duration(milliseconds: 400),
-                      pageBuilder: (_, __, ___) => const RegisterPage(),
-                      transitionsBuilder: (_, animation, __, child) {
-                        return SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(1, 0),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        );
-                      },
-                    ),
-                  );
-                },
-                child: Text(
-                  'Ainda não tem conta? Registe-se',
-                  style: TextStyle(color: pink, fontSize: 13),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RegisterPage(),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    'Ainda não tem conta? Registe-se',
+                    style: TextStyle(color: pink),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _doLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => loading = true);
+
+    final ok = await AuthService.login(
+      email.text.trim(),
+      pass.text.trim(),
+    );
+
+    setState(() => loading = false);
+
+    if (!mounted) return;
+
+    if (ok) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HomePage(email: email.text.trim()),
+        ),
+      );
+    } else {
+      _alert('Credenciais inválidas');
+    }
+  }
+
+  void _alert(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg)),
     );
   }
 
@@ -122,20 +139,22 @@ class _LoginPageState extends State<LoginPage> {
     String label,
     TextEditingController ctrl, {
     bool obscure = false,
+    String? Function(String?)? validator,
   }) {
-    return TextField(
+    return TextFormField(
       controller: ctrl,
       obscureText: obscure,
+      validator: validator,
       decoration: InputDecoration(
         labelText: '$label*',
-        labelStyle: const TextStyle(color: pink),
+        labelStyle: TextStyle(color: pink),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: const BorderSide(color: green),
+          borderSide: BorderSide(color: green),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: const BorderSide(color: green, width: 2),
+          borderSide: BorderSide(color: green, width: 2),
         ),
       ),
     );

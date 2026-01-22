@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'services/auth_service.dart';
 import 'theme.dart';
 
@@ -10,12 +11,16 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
+  final _formKey = GlobalKey<FormState>();
+
   final nome = TextEditingController();
   final email = TextEditingController();
   final pass = TextEditingController();
   final local = TextEditingController();
   final data = TextEditingController();
   final nif = TextEditingController();
+
+  bool loading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -24,93 +29,142 @@ class _RegisterPageState extends State<RegisterPage> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              const SizedBox(height: 40),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                const SizedBox(height: 40),
 
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      _input('Nome completo', nome),
-                      const SizedBox(height: 18),
-                      _input('E-mail', email),
-                      const SizedBox(height: 18),
-                      _input('Palavra-passe', pass, obscure: true),
-                      const SizedBox(height: 18),
-                      _input('Localidade', local),
-                      const SizedBox(height: 18),
-                      _input('Data de nascimento', data),
-                      const SizedBox(height: 18),
-                      _input('NIF', nif),
-                    ],
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        _input('Nome completo', nome),
+                        const SizedBox(height: 18),
+                        _emailInput(),
+                        const SizedBox(height: 18),
+                        _input('Palavra-passe', pass, obscure: true),
+                        const SizedBox(height: 18),
+                        _input('Localidade', local),
+                        const SizedBox(height: 18),
+                        _datePicker(),
+                        const SizedBox(height: 18),
+                        _input('NIF', nif),
+                      ],
+                    ),
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _button('Voltar', () => Navigator.pop(context)),
+                    _button('Concluído', _submit),
+                  ],
+                ),
 
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _button('Voltar', () {
-                    Navigator.pop(context);
-                  }),
-                  _button('Concluído', () async {
-                    final ok = await AuthService.register({
-                      'nome': nome.text,
-                      'email': email.text,
-                      'password': pass.text,
-                      'localidade': local.text,
-                      'dataNascimento': data.text,
-                      'nif': nif.text,
-                    });
+                const SizedBox(height: 24),
 
-                    if (ok) {
-                      Navigator.pop(context);
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Erro no registo')),
-                      );
-                    }
-                  }),
-                ],
-              ),
-
-              const SizedBox(height: 24),
-
-             Image.asset(
-  'assets/logo.png',
-  height: 36,
-  fit: BoxFit.contain,
-),
-
-            ],
+                Image.asset(
+                  'assets/logo.png',
+                  height: 36,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _input(
-    String label,
-    TextEditingController ctrl, {
-    bool obscure = false,
-  }) {
-    return TextField(
+  // 🧠 SUBMIT
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => loading = true);
+
+    final ok = await AuthService.register({
+      'nome': nome.text.trim(),
+      'email': email.text.trim(),
+      'password': pass.text,
+      'localidade': local.text,
+      'dataNascimento': data.text,
+      'nif': nif.text,
+    });
+
+    setState(() => loading = false);
+
+    if (!mounted) return;
+
+    if (ok) {
+      Navigator.pop(context);
+    } else {
+      _alert('Conta já existe ou erro no registo');
+    }
+  }
+
+  // 📅 DATE PICKER COM +16 ANOS
+  Widget _datePicker() {
+    return TextFormField(
+      controller: data,
+      readOnly: true,
+      validator: (v) =>
+          v == null || v.isEmpty ? 'Selecione a data' : null,
+      decoration: _dec('Data de nascimento'),
+      onTap: () async {
+        final hoje = DateTime.now();
+        final limite = DateTime(hoje.year - 16, hoje.month, hoje.day);
+
+        final d = await showDatePicker(
+          context: context,
+          firstDate: DateTime(1900),
+          lastDate: limite,
+        );
+
+        if (d != null) {
+          data.text = DateFormat('yyyy-MM-dd').format(d);
+        }
+      },
+    );
+  }
+
+  // 📧 EMAIL
+  Widget _emailInput() {
+    return TextFormField(
+      controller: email,
+      validator: (v) {
+        if (v == null || v.isEmpty) return 'Preencha o e-mail';
+        if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) {
+          return 'E-mail inválido';
+        }
+        return null;
+      },
+      decoration: _dec('E-mail'),
+    );
+  }
+
+  Widget _input(String label, TextEditingController ctrl,
+      {bool obscure = false}) {
+    return TextFormField(
       controller: ctrl,
       obscureText: obscure,
-      decoration: InputDecoration(
-        labelText: '$label*',
-        labelStyle: const TextStyle(color: pink),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: const BorderSide(color: green),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: const BorderSide(color: green, width: 2),
-        ),
+      validator: (v) =>
+          v == null || v.isEmpty ? 'Preencha $label' : null,
+      decoration: _dec(label),
+    );
+  }
+
+  InputDecoration _dec(String label) {
+    return InputDecoration(
+      labelText: '$label*',
+      labelStyle: TextStyle(color: pink),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(radius),
+        borderSide: BorderSide(color: green),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(radius),
+        borderSide: BorderSide(color: green, width: 2),
       ),
     );
   }
@@ -126,12 +180,16 @@ class _RegisterPageState extends State<RegisterPage> {
             borderRadius: BorderRadius.circular(radius),
           ),
         ),
-        onPressed: onTap,
-        child: Text(
-          text,
-          style: const TextStyle(color: Colors.white),
-        ),
+        onPressed: loading ? null : onTap,
+        child: loading
+            ? const CircularProgressIndicator(color: Colors.white)
+            : Text(text, style: const TextStyle(color: Colors.white)),
       ),
     );
+  }
+
+  void _alert(String msg) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg)));
   }
 }
