@@ -2,105 +2,24 @@ import 'package:flutter/material.dart';
 import 'services/auth_service.dart';
 import 'home_page.dart';
 import 'register_page.dart';
-import 'theme.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
-
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final emailCtrl = TextEditingController();
+  final passCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  final email = TextEditingController();
-  final pass = TextEditingController();
   bool loading = false;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                const SizedBox(height: 60),
-
-                Image.asset('assets/logo.png', height: 80),
-                const SizedBox(height: 50),
-
-                _input(
-                  'E-mail',
-                  email,
-                  validator: (v) {
-                    if (v == null || v.isEmpty) {
-                      return 'Preencha o e-mail';
-                    }
-                    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) {
-                      return 'E-mail inválido';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 20),
-
-                _input(
-                  'Palavra-passe',
-                  pass,
-                  obscure: true,
-                  validator: (v) =>
-                      v == null || v.isEmpty ? 'Preencha a palavra-passe' : null,
-                ),
-
-                const SizedBox(height: 30),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: pink,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(radius),
-                      ),
-                    ),
-                    onPressed: loading ? null : _doLogin,
-                    child: loading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text(
-                            'LOGIN',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                GestureDetector(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const RegisterPage(),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    'Ainda não tem conta? Registe-se',
-                    style: TextStyle(color: pink),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  void dispose() {
+    emailCtrl.dispose();
+    passCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _doLogin() async {
@@ -108,53 +27,86 @@ class _LoginPageState extends State<LoginPage> {
 
     setState(() => loading = true);
 
-    final ok = await AuthService.login(
-      email.text.trim(),
-      pass.text.trim(),
-    );
+    try {
+      final res = await AuthService.login(emailCtrl.text.trim(), passCtrl.text.trim());
+      print('LOGIN RESPONSE (app): $res');
+      setState(() => loading = false);
+      if (!mounted) return;
 
-    setState(() => loading = false);
-
-    if (!mounted) return;
-
-    if (ok) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => HomePage(email: email.text.trim()),
-        ),
-      );
-    } else {
-      _alert('Credenciais inválidas');
+      if (res['ok'] == true && res['user'] != null) {
+        final userEmail = res['user']['email'] as String;
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => HomePage(email: userEmail)));
+      } else {
+        final msg = res['msg'] ?? 'Credenciais inválidas';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro no login: $e')));
     }
   }
 
-  void _alert(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg)),
-    );
-  }
-
-  Widget _input(
-    String label,
-    TextEditingController ctrl, {
-    bool obscure = false,
-    String? Function(String?)? validator,
-  }) {
-    return TextFormField(
-      controller: ctrl,
-      obscureText: obscure,
-      validator: validator,
-      decoration: InputDecoration(
-        labelText: '$label*',
-        labelStyle: TextStyle(color: pink),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: green),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: green, width: 2),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+          child: Center(
+            child: SingleChildScrollView(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 24),
+                      child: Column(
+                        children: const [
+                          CircleAvatar(radius: 36, backgroundColor: Colors.deepOrange, child: Text('JA', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold))),
+                          SizedBox(height: 12),
+                          Text('Bem-vindo', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                    TextFormField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email)),
+                      validator: (v) => v == null || v.isEmpty ? 'Email obrigatório' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: passCtrl,
+                      decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock)),
+                      obscureText: true,
+                      validator: (v) => v == null || v.isEmpty ? 'Password obrigatória' : null,
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: loading ? null : _doLogin,
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade400),
+                        child: loading ? const CircularProgressIndicator(color: Colors.white) : const Text('Login'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Ainda não tem conta?'),
+                        TextButton(
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage())),
+                          child: const Text('Criar conta'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

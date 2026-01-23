@@ -1,195 +1,149 @@
-  import 'package:flutter/material.dart';
-  import 'package:intl/intl.dart';
-  import 'services/auth_service.dart';
-  import 'theme.dart';
+import 'package:flutter/material.dart';
+import 'services/auth_service.dart';
 
-  class RegisterPage extends StatefulWidget {
-    const RegisterPage({super.key});
+class RegisterPage extends StatefulWidget {
+  const RegisterPage({super.key});
+  @override
+  State<RegisterPage> createState() => _RegisterPageState();
+}
 
-    @override
-    State<RegisterPage> createState() => _RegisterPageState();
+class _RegisterPageState extends State<RegisterPage> {
+  final nomeCtrl = TextEditingController();
+  final emailCtrl = TextEditingController();
+  final passCtrl = TextEditingController();
+  final localCtrl = TextEditingController();
+  final dataCtrl = TextEditingController();
+  final nifCtrl = TextEditingController();
+
+  final _formKey = GlobalKey<FormState>();
+  bool loading = false;
+
+  @override
+  void dispose() {
+    nomeCtrl.dispose();
+    emailCtrl.dispose();
+    passCtrl.dispose();
+    localCtrl.dispose();
+    dataCtrl.dispose();
+    nifCtrl.dispose();
+    super.dispose();
   }
 
-  class _RegisterPageState extends State<RegisterPage> {
-    final _formKey = GlobalKey<FormState>();
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
 
-    final nome = TextEditingController();
-    final email = TextEditingController();
-    final pass = TextEditingController();
-    final local = TextEditingController();
-    final data = TextEditingController();
-    final nif = TextEditingController();
+    setState(() => loading = true);
 
-    bool loading = false;
+    final payload = {
+      'nome': nomeCtrl.text.trim(),
+      'email': (emailCtrl.text.trim()).toLowerCase(),
+      'password': passCtrl.text,
+      'localidade': localCtrl.text.trim(),
+      'dataNascimento': dataCtrl.text.trim(),
+      'nif': nifCtrl.text.trim(),
+    };
 
-    @override
-    Widget build(BuildContext context) {
-      return Scaffold(
-        backgroundColor: bg,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+    try {
+      final res = await AuthService.register(payload);
+      print('REGISTER RESPONSE (app): $res');
+      setState(() => loading = false);
+      if (!mounted) return;
+
+      if (res['ok'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['msg'] ?? 'Registo efetuado')));
+        Navigator.pop(context);
+      } else {
+        final msg = res['msg'] ?? 'Erro no registo';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro no registo: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Registo'),
+        backgroundColor: Colors.deepOrange.shade400,
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: SingleChildScrollView(
             child: Form(
               key: _formKey,
               child: Column(
                 children: [
-                  const SizedBox(height: 40),
-
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          _input('Nome completo', nome),
-                          const SizedBox(height: 18),
-                          _emailInput(),
-                          const SizedBox(height: 18),
-                          _input('Palavra-passe', pass, obscure: true),
-                          const SizedBox(height: 18),
-                          _input('Localidade', local),
-                          const SizedBox(height: 18),
-                          _datePicker(),
-                          const SizedBox(height: 18),
-                          _input('NIF', nif),
-                        ],
-                      ),
+                  TextFormField(
+                    controller: nomeCtrl,
+                    decoration: const InputDecoration(labelText: 'Nome', prefixIcon: Icon(Icons.person)),
+                    validator: (v) => v == null || v.isEmpty ? 'Nome obrigatório' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: emailCtrl,
+                    decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email)),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Email obrigatório';
+                      final emailRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                      if (!emailRegex.hasMatch(v.trim())) return 'E-mail inválido';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: passCtrl,
+                    decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock)),
+                    obscureText: true,
+                    validator: (v) => v == null || v.isEmpty ? 'Password obrigatória' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: nifCtrl,
+                    decoration: const InputDecoration(labelText: 'NIF (opcional)', prefixIcon: Icon(Icons.badge)),
+                    keyboardType: TextInputType.text,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: localCtrl,
+                    decoration: const InputDecoration(labelText: 'Localidade (opcional)', prefixIcon: Icon(Icons.location_on)),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: dataCtrl,
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'Data de Nascimento (opcional)', prefixIcon: Icon(Icons.calendar_today)),
+                    onTap: () async {
+                      final today = DateTime.now();
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: today,
+                        firstDate: DateTime(1900),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) dataCtrl.text = picked.toIso8601String();
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: loading ? null : _submit,
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade400),
+                      child: loading ? const CircularProgressIndicator(color: Colors.white) : const Text('Registar'),
                     ),
-                  ),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _button('Voltar', () => Navigator.pop(context)),
-                      _button('Concluído', _submit),
-                    ],
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  Image.asset(
-                    'assets/logo.png',
-                    height: 36,
                   ),
                 ],
               ),
             ),
           ),
         ),
-      );
-    }
-
-    // 🧠 SUBMIT
-    Future<void> _submit() async {
-      if (!_formKey.currentState!.validate()) return;
-
-      setState(() => loading = true);
-
-      final ok = await AuthService.register({
-        'nome': nome.text.trim(),
-        'email': email.text.trim(),
-        'password': pass.text,
-        'localidade': local.text,
-        'dataNascimento': data.text,
-        'nif': nif.text,
-      });
-
-      setState(() => loading = false);
-
-      if (!mounted) return;
-
-      if (ok) {
-        Navigator.pop(context);
-      } else {
-        _alert('Conta já existe ou erro no registo');
-      }
-    }
-
-    // 📅 DATE PICKER COM +16 ANOS
-    Widget _datePicker() {
-      return TextFormField(
-        controller: data,
-        readOnly: true,
-        validator: (v) =>
-            v == null || v.isEmpty ? 'Selecione a data' : null,
-        decoration: _dec('Data de nascimento'),
-        onTap: () async {
-          final hoje = DateTime.now();
-          final limite = DateTime(hoje.year - 16, hoje.month, hoje.day);
-
-          final d = await showDatePicker(
-            context: context,
-            firstDate: DateTime(1900),
-            lastDate: limite,
-          );
-
-          if (d != null) {
-            data.text = DateFormat('yyyy-MM-dd').format(d);
-          }
-        },
-      );
-    }
-
-    // 📧 EMAIL
-    Widget _emailInput() {
-      return TextFormField(
-        controller: email,
-        validator: (v) {
-          if (v == null || v.isEmpty) return 'Preencha o e-mail';
-          if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) {
-            return 'E-mail inválido';
-          }
-          return null;
-        },
-        decoration: _dec('E-mail'),
-      );
-    }
-
-    Widget _input(String label, TextEditingController ctrl,
-        {bool obscure = false}) {
-      return TextFormField(
-        controller: ctrl,
-        obscureText: obscure,
-        validator: (v) =>
-            v == null || v.isEmpty ? 'Preencha $label' : null,
-        decoration: _dec(label),
-      );
-    }
-
-    InputDecoration _dec(String label) {
-      return InputDecoration(
-        labelText: '$label*',
-        labelStyle: TextStyle(color: pink),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: green),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: green, width: 2),
-        ),
-      );
-    }
-
-    Widget _button(String text, VoidCallback onTap) {
-      return SizedBox(
-        width: 130,
-        height: 44,
-        child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: pink,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radius),
-            ),
-          ),
-          onPressed: loading ? null : onTap,
-          child: loading
-              ? const CircularProgressIndicator(color: Colors.white)
-              : Text(text, style: const TextStyle(color: Colors.white)),
-        ),
-      );
-    }
-
-    void _alert(String msg) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg)));
-    }
+      ),
+    );
   }
+}
