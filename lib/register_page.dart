@@ -50,98 +50,261 @@ class _RegisterPageState extends State<RegisterPage> {
       if (!mounted) return;
 
       if (res['ok'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['msg'] ?? 'Registo efetuado')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['msg'] ?? 'Registo efetuado'),
+            backgroundColor: Colors.green.shade600,
+          ),
+        );
         Navigator.pop(context);
       } else {
         final msg = res['msg'] ?? 'Erro no registo';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), backgroundColor: Colors.red.shade400),
+        );
       }
     } catch (e) {
       setState(() => loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro no registo: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro no registo: $e'), backgroundColor: Colors.red.shade400),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Registo'),
-        backgroundColor: Colors.deepOrange.shade400,
-      ),
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          child: SingleChildScrollView(
-            child: Form(
-              key: _formKey,
-              child: Column(
+        child: Column(
+          children: [
+            // Header com logo e título
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: Row(
                 children: [
-                  TextFormField(
-                    controller: nomeCtrl,
-                    decoration: const InputDecoration(labelText: 'Nome', prefixIcon: Icon(Icons.person)),
-                    validator: (v) => v == null || v.isEmpty ? 'Nome obrigatório' : null,
+                  // Botão voltar
+                  IconButton(
+                    icon: Icon(Icons.arrow_back, color: Color(0xFFE91E63)),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: emailCtrl,
-                    decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email)),
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (v) {
-                      if (v == null || v.isEmpty) return 'Email obrigatório';
-                      final emailRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
-                      if (!emailRegex.hasMatch(v.trim())) return 'E-mail inválido';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: passCtrl,
-                    decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock)),
-                    obscureText: true,
-                    validator: (v) => v == null || v.isEmpty ? 'Password obrigatória' : null,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: nifCtrl,
-                    decoration: const InputDecoration(labelText: 'NIF (opcional)', prefixIcon: Icon(Icons.badge)),
-                    keyboardType: TextInputType.text,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: localCtrl,
-                    decoration: const InputDecoration(labelText: 'Localidade (opcional)', prefixIcon: Icon(Icons.location_on)),
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: dataCtrl,
-                    readOnly: true,
-                    decoration: const InputDecoration(labelText: 'Data de Nascimento (opcional)', prefixIcon: Icon(Icons.calendar_today)),
-                    onTap: () async {
-                      final today = DateTime.now();
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: today,
-                        firstDate: DateTime(1900),
-                        lastDate: DateTime.now(),
-                      );
-                      if (picked != null) dataCtrl.text = picked.toIso8601String();
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: loading ? null : _submit,
-                      style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade400),
-                      child: loading ? const CircularProgressIndicator(color: Colors.white) : const Text('Registar'),
-                    ),
+                  const SizedBox(width: 12),
+                  // Logo da pasta assets
+                  Image.asset(
+                    'assets/logo.png',
+                    width: 35,
+                    height: 42,
+                    fit: BoxFit.contain,
                   ),
                 ],
               ),
             ),
-          ),
+            
+            // Formulário
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+                      
+                      _buildTextField(
+                        controller: nomeCtrl,
+                        label: 'Nome completo*',
+                        validator: (v) => v == null || v.isEmpty ? 'Nome obrigatório' : null,
+                      ),
+                      
+                      const SizedBox(height: 20),
+                      
+                      _buildTextField(
+                        controller: emailCtrl,
+                        label: 'E-mail*',
+                        keyboardType: TextInputType.emailAddress,
+                        validator: (v) {
+                          if (v == null || v.isEmpty) return 'Email obrigatório';
+                          final emailRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                          if (!emailRegex.hasMatch(v.trim())) return 'E-mail inválido';
+                          return null;
+                        },
+                      ),
+                      
+                      const SizedBox(height: 20),
+                      
+                      _buildTextField(
+                        controller: passCtrl,
+                        label: 'Palavra-passe*',
+                        obscureText: true,
+                        validator: (v) => v == null || v.isEmpty ? 'Password obrigatória' : null,
+                      ),
+                      
+                      const SizedBox(height: 20),
+                      
+                      _buildTextField(
+                        controller: localCtrl,
+                        label: 'Localidade*',
+                        validator: (v) => v == null || v.isEmpty ? 'Localidade obrigatória' : null,
+                      ),
+                      
+                      const SizedBox(height: 20),
+                      
+                      _buildTextField(
+                        controller: dataCtrl,
+                        label: 'Data de nascimento*',
+                        readOnly: true,
+                        onTap: () async {
+                          final hoje = DateTime.now();
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: hoje.subtract(Duration(days: 365 * 18)),
+                            firstDate: DateTime(1900),
+                            lastDate: hoje,
+                            builder: (context, child) {
+                              return Theme(
+                                data: Theme.of(context).copyWith(
+                                  colorScheme: ColorScheme.light(
+                                    primary: Color(0xFFE91E63),
+                                    onPrimary: Colors.white,
+                                    surface: Colors.white,
+                                    onSurface: Colors.black,
+                                  ),
+                                ),
+                                child: child!,
+                              );
+                            },
+                          );
+                          if (picked != null) {
+                            dataCtrl.text = picked.toIso8601String().split('T')[0];
+                          }
+                        },
+                        validator: (v) => v == null || v.isEmpty ? 'Data obrigatória' : null,
+                      ),
+                      
+                      const SizedBox(height: 20),
+                      
+                      _buildTextField(
+                        controller: nifCtrl,
+                        label: 'NIF*',
+                        keyboardType: TextInputType.number,
+                        validator: (v) => v == null || v.isEmpty ? 'NIF obrigatório' : null,
+                      ),
+                      
+                      const SizedBox(height: 40),
+                      
+                      // Botões
+                      Row(
+                        children: [
+                          // Botão Voltar
+                          Expanded(
+                            child: SizedBox(
+                              height: 50,
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.pop(context),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Color(0xFFE91E63),
+                                  side: BorderSide(color: Color(0xFFE91E63), width: 1.5),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Voltar',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          
+                          const SizedBox(width: 12),
+                          
+                          // Botão Concluído
+                          Expanded(
+                            child: SizedBox(
+                              height: 50,
+                              child: ElevatedButton(
+                                onPressed: loading ? null : _submit,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Color(0xFFE91E63),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  disabledBackgroundColor: Color(0xFFE91E63).withOpacity(0.6),
+                                ),
+                                child: loading
+                                    ? SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Text(
+                                        'Concluído',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      
+                      const SizedBox(height: 40),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+    bool obscureText = false,
+    bool readOnly = false,
+    VoidCallback? onTap,
+  }) {
+    return TextFormField(
+      controller: controller,
+      validator: validator,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      readOnly: readOnly,
+      onTap: onTap,
+      style: TextStyle(color: Color(0xFFE91E63)),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(
+          color: Color(0xFFE91E63),
+          fontWeight: FontWeight.w500,
+        ),
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: Color(0xFFE91E63).withOpacity(0.3)),
+        ),
+        focusedBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: Color(0xFFE91E63), width: 2),
+        ),
+        errorBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: Colors.red),
+        ),
+        focusedErrorBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: Colors.red, width: 2),
         ),
       ),
     );

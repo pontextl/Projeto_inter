@@ -13,9 +13,11 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   Map<String, dynamic>? user;
   List<Map<String, dynamic>> opportunities = [];
+  List<Map<String, dynamic>> enrolledOpportunities = [];
   bool loadingUser = true;
   bool loadingVols = true;
   String? errorVols;
+  int _selectedIndex = 1; // Home selecionado por padrão
 
   @override
   void initState() {
@@ -57,127 +59,490 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  String _initials(String? nome) {
-    if (nome == null || nome.trim().isEmpty) return 'JA';
-    final parts = nome.trim().split(RegExp(r'\s+'));
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final bg = const Color(0xFFF6F6F8);
-    final accent = const Color(0xFFFF7A7A);
-
     return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        toolbarHeight: 0,
-      ),
+      backgroundColor: Color(0xFFFAFAFA),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openCreateModal,
-        label: const Text('Criar Voluntariado'),
-        icon: const Icon(Icons.add),
-        backgroundColor: Colors.deepOrange.shade400,
+        backgroundColor: Color(0xFFE91E63),
+        icon: Icon(Icons.add, color: Colors.white),
+        label: Text(
+          'Criar Voluntariado',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        elevation: 4,
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: SafeArea(
         child: loadingUser
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: CircularProgressIndicator(color: Color(0xFFE91E63)))
             : Column(
                 children: [
-                  // header
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16),
+                  // Header com perfil e suporte
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(20),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          radius: 26,
-                          backgroundColor: accent,
-                          child: Text(
-                            _initials(user?['nome']),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        // Avatar com iniciais
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color: Color(0xFFFF9800),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: Text(
+                              _getInitials(user?['nome']),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
+                        // Nome do usuário
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Bem-vinda', style: TextStyle(fontSize: 14, color: Colors.black54)),
-                              Text(user?['nome'] ?? 'Utilizador', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                              Text(
+                                'Bem-vinda',
+                                style: TextStyle(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                user?['nome'] ?? 'Utilizador',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
                         ),
-                        ElevatedButton.icon(
-                          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Suporte contactado'))),
-                          icon: const Icon(Icons.support_agent_outlined),
-                          label: const Text('Suporte'),
+                        // Botão Suporte
+                        ElevatedButton(
+                          onPressed: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Suporte contactado')),
+                            );
+                          },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.orangeAccent.shade100,
+                            backgroundColor: Color(0xFFFF9800),
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                          ),
+                          child: Text(
+                            'Suporte',
+                            style: TextStyle(fontSize: 13),
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  // info do utilizador
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text('Email: ${user?['email'] ?? ''}')),
-                        Expanded(child: Text('Nº Voluntário: ${user?['nif'] ?? '—'}')),
-                      ],
-                    ),
-                  ),
-
-                  // lista de oportunidades
+                  // Conteúdo baseado na aba selecionada
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: loadingVols
-                          ? const Center(child: CircularProgressIndicator())
-                          : errorVols != null
-                              ? Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text('Erro: $errorVols'),
-                                      const SizedBox(height: 10),
-                                      ElevatedButton(onPressed: _carregarVols, child: const Text('Tentar novamente')),
-                                    ],
-                                  ),
-                                )
-                              : ListView.separated(
-                                  physics: const BouncingScrollPhysics(),
-                                  itemCount: opportunities.length,
-                                  separatorBuilder: (context, index) => const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final item = opportunities[index];
-                                    return VolunteerCard.fromJson(item, onTap: () => _openDetail(item));
-                                  },
-                                ),
-                    ),
+                    child: _buildSelectedContent(),
                   ),
                 ],
               ),
       ),
-      bottomNavigationBar: Container(
+      bottomNavigationBar: _buildBottomNav(),
+    );
+  }
+
+  Widget _buildBottomNav() {
+    return Container(
+      decoration: BoxDecoration(
         color: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 20),
-        child: SafeArea(
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: Offset(0, -2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _NavButton(icon: Icons.card_giftcard, label: 'Volunt.', active: false),
-              _NavButton(icon: Icons.home, label: 'Home', active: true),
-              _NavButton(icon: Icons.favorite_border, label: 'Favoritos', active: false),
-              _NavButton(icon: Icons.settings, label: 'Config.', active: false),
+              _NavButton(
+                icon: Icons.volunteer_activism_outlined,
+                label: 'Voluntariados',
+                active: _selectedIndex == 0,
+                color: Color(0xFFFF6B9D),
+                onTap: () => setState(() => _selectedIndex = 0),
+              ),
+              _NavButton(
+                icon: Icons.home_outlined,
+                label: 'Início',
+                active: _selectedIndex == 1,
+                color: Color(0xFFE91E63),
+                onTap: () => setState(() => _selectedIndex = 1),
+              ),
+              _NavButton(
+                icon: Icons.favorite_border,
+                label: 'Favoritos',
+                active: _selectedIndex == 2,
+                color: Color(0xFFE91E63),
+                onTap: () => setState(() => _selectedIndex = 2),
+              ),
+              _NavButton(
+                icon: Icons.settings_outlined,
+                label: 'Definições',
+                active: _selectedIndex == 3,
+                color: Color(0xFFE91E63),
+                onTap: () => setState(() => _selectedIndex = 3),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectedContent() {
+    switch (_selectedIndex) {
+      case 0:
+        return _buildVolunteerTab();
+      case 1:
+        return _buildHomeTab();
+      case 2:
+        return _buildFavoritesTab();
+      case 3:
+        return _buildSettingsTab();
+      default:
+        return _buildHomeTab();
+    }
+  }
+
+  Widget _buildHomeTab() {
+    if (loadingVols) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFE91E63)),
+      );
+    }
+
+    if (errorVols != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 48, color: Colors.red.shade300),
+            const SizedBox(height: 12),
+            Text('Erro: $errorVols'),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _carregarVols,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Color(0xFFE91E63),
+              ),
+              child: const Text('Tentar novamente'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      color: Color(0xFFE91E63),
+      onRefresh: _carregarVols,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: opportunities.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 16),
+        itemBuilder: (context, index) {
+          final item = opportunities[index];
+          return VolunteerCard(
+            opportunity: item,
+            onTap: () => _openDetail(item),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildVolunteerTab() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.volunteer_activism,
+            size: 64,
+            color: Colors.grey.shade400,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Todos os Voluntariados',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey.shade700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Em breve',
+            style: TextStyle(color: Colors.grey.shade500),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFavoritesTab() {
+    if (enrolledOpportunities.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.favorite_border,
+              size: 64,
+              color: Colors.grey.shade400,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Nenhuma inscrição',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40),
+              child: Text(
+                'Os voluntariados em que se inscrever aparecerão aqui',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey.shade500),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: () => setState(() => _selectedIndex = 1),
+              icon: Icon(Icons.search),
+              label: Text('Explorar Voluntariados'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Color(0xFFE91E63),
+                padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: enrolledOpportunities.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 16),
+      itemBuilder: (context, index) {
+        final item = enrolledOpportunities[index];
+        return Dismissible(
+          key: Key(item['title'] ?? index.toString()),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            alignment: Alignment.centerRight,
+            padding: EdgeInsets.only(right: 20),
+            decoration: BoxDecoration(
+              color: Colors.red.shade400,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(Icons.delete, color: Colors.white),
+          ),
+          onDismissed: (direction) {
+            setState(() {
+              enrolledOpportunities.removeAt(index);
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Inscrição removida'),
+                backgroundColor: Colors.red.shade600,
+              ),
+            );
+          },
+          child: EnrolledVolunteerCard(
+            opportunity: item,
+            onTap: () => _openDetail(item),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSettingsTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _buildSettingsTile(
+          icon: Icons.person_outline,
+          title: 'Perfil',
+          subtitle: user?['email'] ?? '',
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Funcionalidade em breve')),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        _buildSettingsTile(
+          icon: Icons.notifications_outlined,
+          title: 'Notificações',
+          subtitle: 'Gerir notificações',
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Funcionalidade em breve')),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        _buildSettingsTile(
+          icon: Icons.privacy_tip_outlined,
+          title: 'Privacidade',
+          subtitle: 'Definições de privacidade',
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Funcionalidade em breve')),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        _buildSettingsTile(
+          icon: Icons.help_outline,
+          title: 'Ajuda',
+          subtitle: 'FAQ e suporte',
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Funcionalidade em breve')),
+            );
+          },
+        ),
+        const SizedBox(height: 24),
+        _buildSettingsTile(
+          icon: Icons.logout,
+          title: 'Terminar Sessão',
+          subtitle: 'Sair da conta',
+          onTap: () {
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text('Terminar Sessão'),
+                content: Text('Tem certeza que deseja sair?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('Cancelar'),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      Navigator.pushReplacementNamed(context, '/login');
+                    },
+                    child: Text(
+                      'Sair',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+          isDestructive: true,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingsTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool isDestructive = false,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isDestructive
+                      ? Colors.red.shade50
+                      : Color(0xFFE91E63).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
+                  color: isDestructive ? Colors.red : Color(0xFFE91E63),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: isDestructive ? Colors.red : Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                color: Colors.grey.shade400,
+              ),
             ],
           ),
         ),
@@ -190,7 +555,45 @@ class _HomePageState extends State<HomePage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => VolunteerDetailSheet(opportunity: item),
+      builder: (_) => VolunteerDetailSheet(
+        opportunity: item,
+        onEnroll: () => _enrollInVolunteer(item),
+      ),
+    );
+  }
+
+  void _enrollInVolunteer(Map<String, dynamic> opportunity) {
+    // Verificar se já está inscrito
+    final alreadyEnrolled = enrolledOpportunities.any(
+      (o) => o['title'] == opportunity['title'],
+    );
+
+    if (alreadyEnrolled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Já está inscrito neste voluntariado!'),
+          backgroundColor: Colors.orange.shade600,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      enrolledOpportunities.add(opportunity);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Inscrito em "${opportunity['title']}" com sucesso!'),
+        backgroundColor: Colors.green.shade600,
+        action: SnackBarAction(
+          label: 'Ver',
+          textColor: Colors.white,
+          onPressed: () {
+            setState(() => _selectedIndex = 2); // Ir para favoritos
+          },
+        ),
+      ),
     );
   }
 
@@ -202,77 +605,106 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => const CreateVolunteerModal(),
     );
 
-    if (created != null) {
+    if (created != null && mounted) {
       setState(() {
         opportunities.insert(0, created);
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voluntariado criado com sucesso')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Voluntariado criado com sucesso!'),
+          backgroundColor: Colors.green.shade600,
+        ),
+      );
     }
+  }
+
+  String _getInitials(String? nome) {
+    if (nome == null || nome.trim().isEmpty) return 'JA';
+    final parts = nome.trim().split(RegExp(r'\s+'));
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 }
 
-/// Cartão para oportunidade
+/// Cartão de voluntariado com design moderno
 class VolunteerCard extends StatelessWidget {
   final Map<String, dynamic> opportunity;
   final VoidCallback? onTap;
 
   const VolunteerCard({super.key, required this.opportunity, this.onTap});
 
-  VolunteerCard.fromJson(this.opportunity, {this.onTap});
-
   @override
   Widget build(BuildContext context) {
-    final colorHex = opportunity['colorHex'] as String?; // opcional
-    Color bgColor;
-    try {
-      bgColor = colorHex != null && colorHex.isNotEmpty ? Color(int.parse(colorHex)) : Colors.grey.shade200;
-    } catch (_) {
-      bgColor = Colors.grey.shade200;
-    }
-
     final imageUrl = (opportunity['imageUrl'] as String?) ?? '';
+    final title = opportunity['title'] ?? 'Sem título';
+    final description = opportunity['description'] ?? 'Sem descrição';
 
     return Material(
       color: Colors.white,
-      elevation: 4,
-      borderRadius: BorderRadius.circular(14),
-      shadowColor: Colors.black12,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 2,
+      shadowColor: Colors.black.withOpacity(0.08),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Imagem
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  width: 86,
-                  height: 86,
-                  color: bgColor.withValues(alpha: 0.3),
+                  width: 100,
+                  height: 100,
+                  color: Colors.grey.shade200,
                   child: imageUrl.isNotEmpty
                       ? Image.network(
                           imageUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (ctx, e, st) => Center(child: Icon(Icons.image_not_supported, color: Colors.grey.shade400)),
+                          errorBuilder: (ctx, e, st) => Icon(
+                            Icons.image_not_supported,
+                            color: Colors.grey.shade400,
+                            size: 32,
+                          ),
                         )
-                      : Icon(Icons.image, color: Colors.grey.shade400),
+                      : Icon(
+                          Icons.volunteer_activism,
+                          color: Colors.grey.shade400,
+                          size: 32,
+                        ),
                 ),
               ),
+              
               const SizedBox(width: 12),
+              
+              // Conteúdo
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      opportunity['title'] ?? 'Sem título',
-                      style: TextStyle(color: Colors.deepOrange.shade400, fontWeight: FontWeight.w700, fontSize: 16),
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
-                      opportunity['description'] ?? '',
-                      style: const TextStyle(color: Colors.black87, fontSize: 13),
-                      maxLines: 4,
+                      description,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade700,
+                        height: 1.3,
+                      ),
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -289,51 +721,123 @@ class VolunteerCard extends StatelessWidget {
 /// Folha de detalhe
 class VolunteerDetailSheet extends StatelessWidget {
   final Map<String, dynamic> opportunity;
-  const VolunteerDetailSheet({super.key, required this.opportunity});
+  final VoidCallback? onEnroll;
+  
+  const VolunteerDetailSheet({
+    super.key,
+    required this.opportunity,
+    this.onEnroll,
+  });
 
   @override
   Widget build(BuildContext context) {
     final img = opportunity['imageUrl'] as String?;
     return DraggableScrollableSheet(
-      initialChildSize: 0.56,
+      initialChildSize: 0.6,
       minChildSize: 0.3,
       maxChildSize: 0.95,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
           child: SingleChildScrollView(
             controller: scrollController,
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(child: Container(width: 48, height: 6, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)))),
-                const SizedBox(height: 12),
-                Text(opportunity['title'] ?? '', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 48,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  opportunity['title'] ?? '',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 if (img != null && img.isNotEmpty)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.network(img, height: 160, width: double.infinity, fit: BoxFit.cover, errorBuilder: (ctx, e, st) => Container(height: 160, color: Colors.grey.shade200, child: Icon(Icons.image_not_supported, size: 48, color: Colors.grey.shade400))),
+                    child: Image.network(
+                      img,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (ctx, e, st) => Container(
+                        height: 180,
+                        color: Colors.grey.shade200,
+                        child: Icon(
+                          Icons.image_not_supported,
+                          size: 48,
+                          color: Colors.grey.shade400,
+                        ),
+                      ),
+                    ),
                   )
                 else
-                  Container(height: 160, color: Colors.grey.shade200),
-                const SizedBox(height: 12),
-                const Text('Descrição:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Text(opportunity['description'] ?? ''),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Inscrito em "${opportunity['title']}"')));
-                  },
-                  icon: const Icon(Icons.check),
-                  label: const Text('Voluntariar-me'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.deepOrange.shade400,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  Container(
+                    height: 180,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade200,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Descrição:',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  opportunity['description'] ?? '',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade700,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      if (onEnroll != null) {
+                        onEnroll!();
+                      }
+                    },
+                    icon: Icon(Icons.check_circle_outline),
+                    label: const Text(
+                      'Voluntariar-me',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xFFE91E63),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -342,6 +846,188 @@ class VolunteerDetailSheet extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Botão do bottom navigation
+class _NavButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final Color color;
+  final VoidCallback? onTap;
+
+  const _NavButton({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.color,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              color: active ? color : Colors.grey.shade400,
+              size: 26,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: active ? color : Colors.grey.shade400,
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Card para voluntariados inscritos (aba favoritos)
+class EnrolledVolunteerCard extends StatelessWidget {
+  final Map<String, dynamic> opportunity;
+  final VoidCallback? onTap;
+
+  const EnrolledVolunteerCard({
+    super.key,
+    required this.opportunity,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl = (opportunity['imageUrl'] as String?) ?? '';
+    final title = opportunity['title'] ?? 'Sem título';
+    final description = opportunity['description'] ?? 'Sem descrição';
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 2,
+      shadowColor: Colors.black.withOpacity(0.08),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Imagem
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  color: Colors.grey.shade200,
+                  child: imageUrl.isNotEmpty
+                      ? Image.network(
+                          imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (ctx, e, st) => Icon(
+                            Icons.image_not_supported,
+                            color: Colors.grey.shade400,
+                            size: 32,
+                          ),
+                        )
+                      : Icon(
+                          Icons.volunteer_activism,
+                          color: Color(0xFFE91E63),
+                          size: 32,
+                        ),
+                ),
+              ),
+              
+              const SizedBox(width: 12),
+              
+              // Conteúdo
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        // Badge "Inscrito"
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Inscrito',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.green.shade700,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade700,
+                        height: 1.3,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.favorite,
+                          size: 16,
+                          color: Color(0xFFE91E63),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Deslize para remover',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade500,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -377,6 +1063,7 @@ class _CreateVolunteerModalState extends State<CreateVolunteerModal> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    
     setState(() => loading = true);
 
     final Map<String, dynamic> payload = {
@@ -394,7 +1081,12 @@ class _CreateVolunteerModalState extends State<CreateVolunteerModal> {
       Navigator.pop(context, created);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao criar: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erro ao criar: $e'),
+          backgroundColor: Colors.red.shade400,
+        ),
+      );
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -407,9 +1099,22 @@ class _CreateVolunteerModalState extends State<CreateVolunteerModal> {
       initialDate: hoje,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: Color(0xFFE91E63),
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Colors.black,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (d != null) {
-      dateCtrl.text = d.toIso8601String();
+      dateCtrl.text = d.toIso8601String().split('T')[0];
     }
   }
 
@@ -421,67 +1126,152 @@ class _CreateVolunteerModalState extends State<CreateVolunteerModal> {
       maxChildSize: 0.95,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.all(20),
           child: SingleChildScrollView(
             controller: scrollController,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(child: Container(width: 48, height: 6, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)))),
-                const SizedBox(height: 12),
-                const Text('Criar Voluntariado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
+                // Handle
+                Center(
+                  child: Container(
+                    width: 48,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                
+                // Título
+                Text(
+                  'Criar Voluntariado',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                
+                // Formulário
                 Form(
                   key: _formKey,
                   child: Column(
                     children: [
-                      TextFormField(
+                      _buildTextField(
                         controller: titleCtrl,
+                        label: 'Título*',
+                        hint: 'Ex: Limpeza de Praia',
                         validator: (v) => v == null || v.isEmpty ? 'Título obrigatório' : null,
-                        decoration: const InputDecoration(labelText: 'Título*'),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: descCtrl,
-                        validator: (v) => v == null || v.isEmpty ? 'Descrição obrigatória' : null,
-                        decoration: const InputDecoration(labelText: 'Descrição*'),
-                        maxLines: 4,
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: imageCtrl,
-                        decoration: const InputDecoration(labelText: 'URL da imagem (opcional)'),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: locationCtrl,
-                        decoration: const InputDecoration(labelText: 'Local (opcional)'),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: dateCtrl,
-                        readOnly: true,
-                        decoration: const InputDecoration(labelText: 'Data (opcional)'),
-                        onTap: _pickDate,
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: capacityCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Capacidade (opcional)'),
                       ),
                       const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: loading ? null : _submit,
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade400),
-                          child: loading ? const CircularProgressIndicator(color: Colors.white) : const Text('Criar'),
-                        ),
+                      
+                      _buildTextField(
+                        controller: descCtrl,
+                        label: 'Descrição*',
+                        hint: 'Descreva o voluntariado...',
+                        maxLines: 4,
+                        validator: (v) => v == null || v.isEmpty ? 'Descrição obrigatória' : null,
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      _buildTextField(
+                        controller: imageCtrl,
+                        label: 'URL da Imagem',
+                        hint: 'https://exemplo.com/imagem.jpg',
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      _buildTextField(
+                        controller: locationCtrl,
+                        label: 'Local',
+                        hint: 'Ex: Praia de Matosinhos',
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      _buildTextField(
+                        controller: dateCtrl,
+                        label: 'Data',
+                        hint: 'Selecione a data',
+                        readOnly: true,
+                        onTap: _pickDate,
+                        suffixIcon: Icon(Icons.calendar_today, color: Color(0xFFE91E63)),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      _buildTextField(
+                        controller: capacityCtrl,
+                        label: 'Capacidade',
+                        hint: 'Número de voluntários',
+                        keyboardType: TextInputType.number,
                       ),
                       const SizedBox(height: 24),
+                      
+                      // Botões
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(context),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Color(0xFFE91E63),
+                                side: BorderSide(color: Color(0xFFE91E63), width: 1.5),
+                                padding: EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(
+                                'Cancelar',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: loading ? null : _submit,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Color(0xFFE91E63),
+                                foregroundColor: Colors.white,
+                                padding: EdgeInsets.symmetric(vertical: 14),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                disabledBackgroundColor: Color(0xFFE91E63).withOpacity(0.6),
+                              ),
+                              child: loading
+                                  ? SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Text(
+                                      'Criar',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
                     ],
                   ),
                 ),
@@ -492,19 +1282,60 @@ class _CreateVolunteerModalState extends State<CreateVolunteerModal> {
       },
     );
   }
-}
 
-/// Botão do bottom navigation
-class _NavButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool active;
-
-  const _NavButton({required this.icon, required this.label, this.active = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? Colors.deepOrange.shade400 : Colors.grey.shade600;
-    return Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: color, size: 26), const SizedBox(height: 4), Text(label, style: TextStyle(color: color, fontSize: 12))]);
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+    String? Function(String?)? validator,
+    int maxLines = 1,
+    bool readOnly = false,
+    VoidCallback? onTap,
+    Widget? suffixIcon,
+    TextInputType? keyboardType,
+  }) {
+    return TextFormField(
+      controller: controller,
+      validator: validator,
+      maxLines: maxLines,
+      readOnly: readOnly,
+      onTap: onTap,
+      keyboardType: keyboardType,
+      style: TextStyle(fontSize: 15),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        labelStyle: TextStyle(
+          color: Color(0xFFE91E63),
+          fontWeight: FontWeight.w500,
+        ),
+        hintStyle: TextStyle(
+          color: Colors.grey.shade400,
+          fontSize: 14,
+        ),
+        suffixIcon: suffixIcon,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Color(0xFFE91E63), width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.red),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.red, width: 2),
+        ),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      ),
+    );
   }
 }
